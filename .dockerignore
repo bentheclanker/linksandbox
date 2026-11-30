@@ -1,0 +1,10 @@
+reports/
+*.md
+*.ps1
+node_modules/
+dist/
+dist-electron/
+dist-win/
+release/
+screenshots/
+.git/

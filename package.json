@@ -1,0 +1,38 @@
+{
+  "name": "linksandbox",
+  "productName": "Link Sandbox",
+  "version": "0.1.0",
+  "description": "Open suspicious links and downloads in an isolated Docker browser and get a safety report, without touching your Windows files.",
+  "author": "bentheclanker",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "dist-electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && electron .",
+    "build:renderer": "vite build",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build": "npm run typecheck && npm run build:renderer && npm run build:electron",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "electron .",
+    "test": "vitest run && python3 tests/test_scanner_url.py",
+    "test:unit": "vitest run",
+    "screenshots": "node scripts/screenshots.mjs",
+    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never && node scripts/copy-installer.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.1.0",
+    "electron": "^39.2.4",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.12",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.4",
+    "vitest": "^4.0.8"
+  }
+}

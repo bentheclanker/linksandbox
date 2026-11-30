@@ -1,0 +1,5 @@
+requests==2.32.3
+python-magic==0.4.27
+oletools==0.60.2
+pefile==2024.8.26
+tldextract==5.1.3

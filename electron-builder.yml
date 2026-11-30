@@ -1,0 +1,39 @@
+# Windows installer. Auto-update is off: publish is null, no latest.yml is produced.
+appId: com.bentheclanker.linksandbox
+productName: Link Sandbox
+copyright: Copyright © 2026 bentheclanker
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+extraResources:
+  - from: .
+    to: sandbox
+    filter:
+      - Dockerfile
+      - requirements.txt
+      - .dockerignore
+      - chromium-policy.json
+      - browse.sh
+      - session.sh
+      - scanner.py
+      - monitor.py
+asar: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: LinkSandbox-Setup-${version}-x64.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Link Sandbox
+  artifactName: LinkSandbox-Setup-${version}-x64.${ext}
+publish: null
