@@ -1,6 +1,8 @@
 export type Severity = "malicious" | "high" | "medium" | "low" | "info";
 export type InternalVerdict = "NO THREATS FOUND" | "CAUTION" | "SUSPICIOUS" | "MALICIOUS";
 export type VerdictLevel = "safe" | "caution" | "dangerous";
+export type AccelKind = "kvm" | "whpx" | "tcg";
+export type EngineKind = "qemu" | "docker";
 
 export interface Finding {
   severity: Severity;
@@ -63,6 +65,7 @@ export interface DownloadInfo {
   findings?: Finding[];
   error?: string;
   state: "in-progress" | "completed" | "cancelled" | "scanned";
+  tabId?: string;
 }
 
 export interface SessionReport {
@@ -82,14 +85,20 @@ export interface SessionReport {
   score?: number;
   verdict?: InternalVerdict;
   level?: VerdictLevel;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
 }
 
+/** @deprecated Use EngineState. Kept so older tests and Docker fallback still typecheck. */
 export type DockerState =
   | { status: "checking"; message: string }
   | { status: "missing"; message: string; hint: string }
-  | { status: "ready"; message: string; version?: string }
+  | { status: "ready"; message: string; version?: string; engine?: EngineKind; accel?: AccelKind; slow?: boolean; warning?: string }
   | { status: "building"; message: string; log?: string }
-  | { status: "error"; message: string };
+  | { status: "downloading"; message: string; progress?: number; log?: string }
+  | { status: "error"; message: string; hint?: string };
+
+export type EngineState = DockerState & { engine?: EngineKind; accel?: AccelKind; slow?: boolean; warning?: string };
 
 export type SessionState =
   | { status: "idle" }
@@ -103,7 +112,52 @@ export type SessionState =
     }
   | { status: "error"; message: string };
 
+export interface TabInfo {
+  id: string;
+  title: string;
+  url: string;
+  status: "idle" | "starting" | "running" | "error";
+  mode: "browse" | "scan";
+  report?: SessionReport;
+  viewerUrl?: string;
+  viewerKind?: "cdp" | "novnc" | "demo";
+  canGoBack: boolean;
+  canGoForward: boolean;
+  error?: string;
+}
+
+export interface Bookmark {
+  id: string;
+  title: string;
+  url: string;
+}
+
 export interface AppInfo {
   version: string;
   demo: boolean;
+  engine?: EngineKind;
+  accel?: AccelKind;
+}
+
+export interface CdpFrame {
+  tabId: string;
+  data: string; // base64 jpeg
+  width: number;
+  height: number;
+  sessionId?: string;
+}
+
+export interface CdpInputEvent {
+  tabId: string;
+  kind: "mousePressed" | "mouseReleased" | "mouseMoved" | "mouseWheel" | "keyDown" | "keyUp" | "char";
+  x?: number;
+  y?: number;
+  button?: "left" | "right" | "middle";
+  clickCount?: number;
+  deltaX?: number;
+  deltaY?: number;
+  key?: string;
+  code?: string;
+  text?: string;
+  modifiers?: number;
 }

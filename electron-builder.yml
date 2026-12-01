@@ -1,4 +1,5 @@
-# Windows installer. Auto-update is off: publish is null, no latest.yml is produced.
+# Auto-update is off: publish is null, no latest.yml is produced.
+# The guest microVM image is a separate release asset (too large to bundle).
 appId: com.bentheclanker.linksandbox
 productName: Link Sandbox
 copyright: Copyright © 2026 bentheclanker
@@ -6,7 +7,8 @@ directories:
   output: release
   buildResources: build
 files:
-  - dist/**
+  - dist/index.html
+  - dist/assets/**
   - dist-electron/**
   - package.json
 extraResources:
@@ -21,6 +23,13 @@ extraResources:
       - session.sh
       - scanner.py
       - monitor.py
+  - from: guest
+    to: guest-scripts
+    filter:
+      - "*.sh"
+      - "*.py"
+      - "*.initd"
+      - interfaces
 asar: true
 win:
   target:
@@ -36,4 +45,16 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Link Sandbox
   artifactName: LinkSandbox-Setup-${version}-x64.${ext}
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  icon: build/icon.png
+  category: Network
+  maintainer: bentheclanker <bentheclanker@users.noreply.github.com>
+  synopsis: Isolated browser for checking suspicious links
+  artifactName: LinkSandbox-${version}-x64.${ext}
+  executableName: linksandbox
 publish: null

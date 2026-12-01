@@ -1,16 +1,35 @@
-import type { DockerState, SessionReport, VerdictLevel } from "../shared/types";
+import type { DockerState, EngineState, SessionReport, VerdictLevel } from "../shared/types";
 import { scoreFindings, toLevel } from "../shared/verdict";
 
+export function demoEngineReady(): EngineState {
+  return { status: "ready", message: "Sandbox ready (kvm).", engine: "qemu", accel: "kvm" };
+}
+
+export function demoEngineSlow(): EngineState {
+  return {
+    status: "ready",
+    message: "Sandbox ready (slow software virtualisation).",
+    engine: "qemu",
+    accel: "tcg",
+    slow: true,
+    warning: "Hardware virtualisation is not available. The sandbox will run in slow TCG mode.",
+  };
+}
+
+export function demoEngineMissing(): EngineState {
+  return {
+    status: "missing",
+    message: "The sandbox guest image is not installed yet.",
+    hint: "Download linksandbox-guest-0.2.0.tar.zst from the v0.2.0 release (the same place as the installer), put it next to the app or choose it in the file picker, then click Check again. On Linux install QEMU (`sudo apt install qemu-system-x86`) and add your user to the kvm group (`sudo usermod -aG kvm $USER`), then log out and back in. On Windows enable Windows Hypervisor Platform (and Virtual Machine Platform) in Windows Features, turn on virtualisation in the BIOS if needed, and reboot.",
+  };
+}
+
 export function demoDockerReady(): DockerState {
-  return { status: "ready", message: "Docker is running", version: "28.3.2" };
+  return demoEngineReady();
 }
 
 export function demoDockerMissing(): DockerState {
-  return {
-    status: "missing",
-    message: "Docker Desktop is not running.",
-    hint: "Start Docker Desktop and wait until it says it is running, then click Check again. Link Sandbox needs Docker so the site opens in a throwaway container, not in Windows.",
-  };
+  return demoEngineMissing();
 }
 
 function base(url: string, extras: Partial<SessionReport>): SessionReport {

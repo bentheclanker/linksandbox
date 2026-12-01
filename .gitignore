@@ -16,3 +16,9 @@ release-unpacked/
 .wine*/
 __pycache__/
 *.pyc
+guest-build/
+guest-dist/
+dist-linux/
+*.qcow2
+*.tar.zst
+*.tar.xz

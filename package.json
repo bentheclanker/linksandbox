@@ -1,9 +1,12 @@
 {
   "name": "linksandbox",
   "productName": "Link Sandbox",
-  "version": "0.1.0",
-  "description": "Open suspicious links and downloads in an isolated Docker browser and get a safety report, without touching your Windows files.",
-  "author": "bentheclanker",
+  "version": "0.2.0",
+  "description": "Open suspicious links in a disposable Linux microVM (QEMU) and get a safety report, without touching your files.",
+  "author": {
+    "name": "bentheclanker",
+    "email": "bentheclanker@users.noreply.github.com"
+  },
   "license": "UNLICENSED",
   "private": true,
   "main": "dist-electron/main.cjs",
@@ -19,7 +22,9 @@
     "test:unit": "vitest run",
     "screenshots": "node scripts/screenshots.mjs",
     "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never && node scripts/copy-installer.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb --x64 --publish never && node scripts/copy-linux.mjs",
+    "dist": "npm run dist:linux && npm run dist:win"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

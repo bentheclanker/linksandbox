@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+description="Link Sandbox session agent"
+command="/opt/sandbox/guest-boot.sh"
+command_background=true
+pidfile="/run/linksandbox.pid"
+start_stop_daemon_args="--make-pidfile"
+output_log="/var/log/linksandbox-session.log"
+error_log="/var/log/linksandbox-session.log"
+
+depend() {
+    need net
+    after firewall modules hwdrivers
+}

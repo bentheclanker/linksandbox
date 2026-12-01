@@ -16,16 +16,16 @@ function check(label, result) {
 
 const openJs = (url) => `(async () => {
   await window.__ls.open(${JSON.stringify(url)});
-  await new Promise((r) => setTimeout(r, 400));
+  await new Promise((r) => setTimeout(r, 500));
 })()`;
 
-check("01 docker missing", await runAutomation(
-  [{ wait: 700, shot: shot("01-docker-missing.png") }],
+check("01 needs setup", await runAutomation(
+  [{ wait: 800, shot: shot("01-needs-setup.png") }],
   { extraArgs: ["--demo", "--demo-scenario=missing"] },
 ));
 
 check("02 ready", await runAutomation(
-  [{ wait: 700, shot: shot("02-ready-to-open.png") }],
+  [{ wait: 800, shot: shot("02-ready-to-open.png") }],
   { extraArgs: ["--demo", "--demo-scenario=ready"] },
 ));
 
@@ -33,7 +33,7 @@ check("03 caution session", await runAutomation(
   [
     { wait: 500 },
     { js: openJs("https://en.wikipedia.org/wiki/Special:UserLogin") },
-    { wait: 1000, shot: shot("03-sandbox-session.png") },
+    { wait: 1100, shot: shot("03-sandbox-session.png") },
   ],
   { extraArgs: ["--demo"] },
 ));
@@ -42,14 +42,25 @@ check("04 dangerous download", await runAutomation(
   [
     { wait: 500 },
     { js: openJs("https://paypa1-secure-account.xyz/invoice") },
-    { wait: 900 },
+    { wait: 1000 },
     { js: `(async () => { window.__ls.showExport("dl1"); await new Promise((r) => setTimeout(r, 400)); })()` },
     { wait: 400, shot: shot("04-dangerous-download.png") },
   ],
   { extraArgs: ["--demo"] },
 ));
 
-for (const f of ["01-docker-missing.png", "02-ready-to-open.png", "03-sandbox-session.png", "04-dangerous-download.png"]) {
+check("05 two tabs", await runAutomation(
+  [
+    { wait: 400 },
+    { js: openJs("https://example.com/") },
+    { wait: 600 },
+    { js: openJs("https://en.wikipedia.org/wiki/Special:UserLogin") },
+    { wait: 800, shot: shot("05-tabs.png") },
+  ],
+  { extraArgs: ["--demo"] },
+));
+
+for (const f of ["01-needs-setup.png", "02-ready-to-open.png", "03-sandbox-session.png", "04-dangerous-download.png", "05-tabs.png"]) {
   const p = path.join(outDir, f);
   const st = fs.statSync(p);
   if (st.size < 8000) throw new Error(`${f} looks too small (${st.size} bytes)`);

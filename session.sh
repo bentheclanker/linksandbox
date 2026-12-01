@@ -17,10 +17,11 @@ websockify --web /usr/share/novnc 6080 localhost:5900 >/tmp/websockify.log 2>&1 
 
 # --no-sandbox: Chromium's own sandbox needs user namespaces, which the
 # hardened container blocks; the container is the sandbox instead.
-# Remote debugging is bound to localhost inside the container only.
+# Remote debugging is bound on all guest interfaces so QEMU hostfwd from
+# 127.0.0.1 on the host can reach it. It is not published on the LAN.
 chromium --no-sandbox --test-type --disable-dev-shm-usage \
     --no-first-run --no-default-browser-check --user-data-dir=/tmp/chrome \
-    --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
+    --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 \
     --window-position=0,0 --window-size=1600,900 --start-maximized \
     "about:blank" >/tmp/chromium.log 2>&1 &
 CHROME_PID=$!

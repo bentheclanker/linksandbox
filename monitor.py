@@ -384,6 +384,50 @@ class SessionMonitor:
         v = self.rep.verdict()
         self.rep["level"] = map_level(v)
 
+
+    def navigate(self, url: str):
+        from scanner import refang, check_url
+        url = refang(url)
+        if self.cdp:
+            self.cdp.send("Page.navigate", {"url": url})
+        self.rep["current_url"] = url
+        check_url(self.rep, url, "Navigated URL")
+        self._refresh_verdict()
+
+    def back(self):
+        if self.cdp:
+            hist = self.cdp.send("Page.getNavigationHistory") or {}
+            idx = int(hist.get("currentIndex") or 0)
+            entries = hist.get("entries") or []
+            if idx > 0:
+                self.cdp.send("Page.navigateToHistoryEntry", {"entryId": entries[idx - 1]["id"]})
+
+    def forward(self):
+        if self.cdp:
+            hist = self.cdp.send("Page.getNavigationHistory") or {}
+            idx = int(hist.get("currentIndex") or 0)
+            entries = hist.get("entries") or []
+            if idx + 1 < len(entries):
+                self.cdp.send("Page.navigateToHistoryEntry", {"entryId": entries[idx + 1]["id"]})
+
+    def reload(self):
+        if self.cdp:
+            self.cdp.send("Page.reload", {"ignoreCache": False})
+
+    def history(self) -> dict:
+        if not self.cdp:
+            return {"currentIndex": 0, "entries": [], "canGoBack": False, "canGoForward": False}
+        hist = self.cdp.send("Page.getNavigationHistory") or {}
+        idx = int(hist.get("currentIndex") or 0)
+        entries = hist.get("entries") or []
+        return {
+            "currentIndex": idx,
+            "entries": entries,
+            "canGoBack": idx > 0,
+            "canGoForward": idx + 1 < len(entries),
+            "current_url": (entries[idx].get("url") if entries and 0 <= idx < len(entries) else self.rep.get("current_url")),
+        }
+
     def snapshot(self) -> dict:
         with self.lock:
             data = json.loads(json.dumps(self.rep.data, default=str))
@@ -426,14 +470,49 @@ def make_handler(monitor: SessionMonitor, token: str):
         def do_GET(self):
             if not self._auth():
                 return self._json(401, {"error": "unauthorized"})
-            path = urlparse(self.path).path
+            parsed = urlparse(self.path)
+            path = parsed.path
             if path in ("/health", "/"):
                 return self._json(200, {"ok": True, "current_url": monitor.rep.get("current_url")})
             if path == "/report":
                 return self._json(200, monitor.snapshot())
             if path == "/downloads":
                 return self._json(200, monitor.snapshot().get("downloads") or [])
+            if path == "/history":
+                return self._json(200, monitor.history())
+            if path in ("/file", "/download-file"):
+                from urllib.parse import parse_qs
+                qs = parse_qs(parsed.query)
+                ident = (qs.get("id") or qs.get("name") or [""])[0]
+                rec = next((d for d in monitor.snapshot().get("downloads") or []
+                            if d.get("id") == ident or d.get("name") == ident), None)
+                if not rec or not rec.get("path") or not os.path.isfile(rec["path"]):
+                    return self._json(404, {"error": "download not found"})
+                size = os.path.getsize(rec["path"])
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(size))
+                self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(rec["name"])}"')
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                with open(rec["path"], "rb") as fh:
+                    while True:
+                        chunk = fh.read(1024 * 64)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                return
             return self._json(404, {"error": "not found"})
+
+        def _body(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b""
+            if not raw:
+                return {}
+            try:
+                return json.loads(raw.decode())
+            except json.JSONDecodeError:
+                return {}
 
         def do_POST(self):
             if not self._auth():
@@ -441,6 +520,26 @@ def make_handler(monitor: SessionMonitor, token: str):
             path = urlparse(self.path).path
             if path == "/mark-gesture":
                 monitor._user_clicked = True
+                return self._json(200, {"ok": True})
+            if path == "/navigate":
+                url = (self._body().get("url") or "").strip()
+                if not url:
+                    return self._json(400, {"error": "url required"})
+                try:
+                    monitor.navigate(url)
+                except Exception as e:  # noqa: BLE001
+                    return self._json(500, {"error": str(e)})
+                return self._json(200, {"ok": True})
+            if path in ("/back", "/forward", "/reload"):
+                try:
+                    if path == "/back":
+                        monitor.back()
+                    elif path == "/forward":
+                        monitor.forward()
+                    else:
+                        monitor.reload()
+                except Exception as e:  # noqa: BLE001
+                    return self._json(500, {"error": str(e)})
                 return self._json(200, {"ok": True})
             return self._json(404, {"error": "not found"})
 

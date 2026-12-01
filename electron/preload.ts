@@ -2,21 +2,56 @@ import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("ls", {
   info: () => ipcRenderer.invoke("app:info"),
-  dockerStatus: () => ipcRenderer.invoke("docker:status"),
-  dockerCheck: () => ipcRenderer.invoke("docker:check"),
-  openSession: (url: string) => ipcRenderer.invoke("session:open", url),
-  quickScan: (url: string) => ipcRenderer.invoke("session:scan", url),
+  engineStatus: () => ipcRenderer.invoke("engine:status"),
+  engineCheck: () => ipcRenderer.invoke("engine:check"),
+  importImage: () => ipcRenderer.invoke("engine:importImage"),
+  downloadImage: () => ipcRenderer.invoke("engine:downloadImage"),
+  openTab: (url: string, mode?: "browse" | "scan") => ipcRenderer.invoke("tab:open", url, mode),
+  closeTab: (id: string) => ipcRenderer.invoke("tab:close", id),
+  focusTab: (id: string) => ipcRenderer.invoke("tab:focus", id),
+  navigate: (id: string, url: string) => ipcRenderer.invoke("tab:navigate", id, url),
+  back: (id: string) => ipcRenderer.invoke("tab:back", id),
+  forward: (id: string) => ipcRenderer.invoke("tab:forward", id),
+  reload: (id: string) => ipcRenderer.invoke("tab:reload", id),
+  input: (ev: unknown) => ipcRenderer.invoke("tab:input", ev),
+  exportDownload: (payload: string) => ipcRenderer.invoke("tab:export", payload),
+  bookmarks: () => ipcRenderer.invoke("bookmarks:list"),
+  addBookmark: (url: string, title: string) => ipcRenderer.invoke("bookmarks:add", url, title),
+  removeBookmark: (id: string) => ipcRenderer.invoke("bookmarks:remove", id),
+  // v0.1 names kept for demo helpers / older tests
+  dockerStatus: () => ipcRenderer.invoke("engine:status"),
+  dockerCheck: () => ipcRenderer.invoke("engine:check"),
+  openSession: (url: string) => ipcRenderer.invoke("tab:open", url, "browse"),
+  quickScan: (url: string) => ipcRenderer.invoke("tab:open", url, "scan"),
   endSession: () => ipcRenderer.invoke("session:end"),
-  exportDownload: (id: string) => ipcRenderer.invoke("session:export", id),
+  onEngineStatus: (cb: (state: unknown) => void) => {
+    const fn = (_e: unknown, state: unknown) => cb(state);
+    ipcRenderer.on("engine:status", fn);
+    return () => ipcRenderer.removeListener("engine:status", fn);
+  },
   onDockerStatus: (cb: (state: unknown) => void) => {
     const fn = (_e: unknown, state: unknown) => cb(state);
+    ipcRenderer.on("engine:status", fn);
     ipcRenderer.on("docker:status", fn);
-    return () => ipcRenderer.removeListener("docker:status", fn);
+    return () => {
+      ipcRenderer.removeListener("engine:status", fn);
+      ipcRenderer.removeListener("docker:status", fn);
+    };
   },
   onDockerLog: (cb: (chunk: string) => void) => {
     const fn = (_e: unknown, chunk: string) => cb(chunk);
     ipcRenderer.on("docker:log", fn);
     return () => ipcRenderer.removeListener("docker:log", fn);
+  },
+  onTabs: (cb: (state: unknown) => void) => {
+    const fn = (_e: unknown, state: unknown) => cb(state);
+    ipcRenderer.on("tabs:update", fn);
+    return () => ipcRenderer.removeListener("tabs:update", fn);
+  },
+  onFrame: (cb: (frame: unknown) => void) => {
+    const fn = (_e: unknown, frame: unknown) => cb(frame);
+    ipcRenderer.on("tab:frame", fn);
+    return () => ipcRenderer.removeListener("tab:frame", fn);
   },
   onReport: (cb: (report: unknown) => void) => {
     const fn = (_e: unknown, report: unknown) => cb(report);
@@ -29,5 +64,3 @@ contextBridge.exposeInMainWorld("ls", {
     return () => ipcRenderer.removeListener("session:state", fn);
   },
 });
-
-export type LinkSandboxApi = typeof window extends { ls: infer T } ? T : never;

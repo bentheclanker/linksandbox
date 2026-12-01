@@ -11,32 +11,33 @@ function ok(name, cond, extra = "") {
   }
 }
 
-// Static checks that do not need Electron.
 const yml = fs.readFileSync(path.join(root, "electron-builder.yml"), "utf8");
 ok("auto-update is off (publish: null)", /^publish:\s*null\s*$/m.test(yml));
 ok("no updater dependency", !JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).dependencies?.["electron-updater"]);
-ok("Dockerfile copies session.sh and monitor.py", /COPY browse.sh session.sh/.test(fs.readFileSync(path.join(root, "Dockerfile"), "utf8")) && fs.existsSync(path.join(root, "session.sh")) && fs.existsSync(path.join(root, "monitor.py")));
-ok("session binds debugging to localhost", /remote-debugging-address=127\.0\.0\.1/.test(fs.readFileSync(path.join(root, "session.sh"), "utf8")));
-const dockerTs = fs.readFileSync(path.join(root, "electron/docker.ts"), "utf8");
-ok("ports published on 127.0.0.1 only", dockerTs.includes("127.0.0.1:${vncPort}:6080") && dockerTs.includes("127.0.0.1:${apiPort}:9090"));
-ok("no host bind mounts in browse session (named volume only)", dockerTs.includes("${volume}:/downloads") && !dockerTs.includes("-v`, `${host"));
-ok("hardening includes cap-drop ALL and no-new-privileges", dockerTs.includes("--cap-drop") && dockerTs.includes("no-new-privileges"));
+ok("linux targets include AppImage and deb", /AppImage/.test(yml) && /\bdeb\b/.test(yml));
+ok("version is 0.2.0", JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version === "0.2.0");
+const qemuTs = fs.readFileSync(path.join(root, "electron/qemu.ts"), "utf8");
+ok("hostfwd binds 127.0.0.1 only", qemuTs.includes("hostfwd=tcp:127.0.0.1:${opts.vncPort}-:6080"));
+ok("assertIsolated rejects non-localhost forwards", qemuTs.includes("Host forward must bind 127.0.0.1"));
+ok("no virtfs in launch args builder", /virtfs/.test(qemuTs) && qemuTs.includes('args.includes("-virtfs")'));
+ok("firewall blocks the QEMU host gateway", fs.readFileSync(path.join(root, "guest/firewall.sh"), "utf8").includes("10.0.2.2"));
+ok("guest has no host share instructions", !fs.readFileSync(path.join(root, "guest/guest-boot.py"), "utf8").includes("virtfs"));
 
 const r = await runAutomation(
   [
-    { wait: 600 },
+    { wait: 700 },
     { js: `(async () => {
-        const title = document.querySelector(".brand h1")?.textContent;
-        const missing = document.querySelector(".banner.missing h2")?.textContent || "";
-        const input = document.querySelector(".url-row input");
-        return { title, missing, hasInput: Boolean(input) };
+        const title = document.querySelector(".brand-mini")?.textContent || "";
+        const banner = document.querySelector(".banner h2")?.textContent || "";
+        const omnibox = document.querySelector(".omnibox input");
+        return { title, banner, hasOmnibox: Boolean(omnibox) };
       })()` },
     { wait: 200 },
   ],
   { extraArgs: ["--demo", "--demo-scenario=missing"] },
 );
 ok("smoke automation exits 0", r.status === 0, r.stderr.slice(-500));
-ok("app title rendered (log present)", r.lines.some((l) => l.includes("automation done")));
+ok("app automation finished", r.lines.some((l) => l.includes("automation done")));
 
 if (failed) {
   console.log(`${failed} smoke checks failed`);
