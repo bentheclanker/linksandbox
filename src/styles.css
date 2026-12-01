@@ -202,3 +202,10 @@ section h3 {
 .modal h2 { margin: 0 0 8px; color: var(--danger); }
 .modal p { margin: 0 0 10px; }
 .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+.btn.primary {
+  background: #3b82f6;
+  color: #fff;
+  border-color: #2563eb;
+}
+.btn.primary:hover { filter: brightness(1.08); }

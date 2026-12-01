@@ -22,3 +22,7 @@ dist-linux/
 *.qcow2
 *.tar.zst
 *.tar.xz
+vendor-src/
+vendor/qemu-win/
+vendor/qemu-linux/
+vendor/guest/

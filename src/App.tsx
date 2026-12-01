@@ -202,15 +202,29 @@ export function App() {
           <h2>{engine.message}</h2>
           <p>{"hint" in engine ? engine.hint : ""}</p>
           <p className="banner-actions">
+            {"canEnableVirt" in engine && engine.canEnableVirt ? (
+              <button className="btn btn-primary" type="button" onClick={() => window.ls?.enableVirt().then(() => window.ls?.engineCheck().then(setEngine))}>Enable Windows Hypervisor Platform</button>
+            ) : null}
             <button className="btn" type="button" onClick={() => window.ls?.engineCheck().then(setEngine)}>Check again</button>
-            <button className="btn" type="button" onClick={() => window.ls?.importImage()}>Open guest image…</button>
-            <button className="btn" type="button" onClick={() => window.ls?.downloadImage()}>Try download</button>
           </p>
         </div>
       )}
       {engine.status === "ready" && "warning" in engine && engine.warning && (
         <div className="banner building" role="status">
           <p>{engine.warning}</p>
+          <p className="banner-actions">
+            {"canEnableVirt" in engine && engine.canEnableVirt ? (
+              <button className="btn btn-primary" type="button" onClick={async () => {
+                const r = await window.ls?.enableVirt();
+                const s = await window.ls?.engineCheck();
+                if (s) setEngine(s);
+                if (r && "error" in r && r.error && !r.ok) setNotice(r.error);
+              }}>Enable Windows Hypervisor Platform</button>
+            ) : null}
+            {"needsRestart" in engine && engine.needsRestart ? (
+              <button className="btn btn-primary" type="button" onClick={() => window.ls?.restartHost()}>Restart now</button>
+            ) : null}
+          </p>
         </div>
       )}
       {(engine.status === "downloading" || engine.status === "building") && (

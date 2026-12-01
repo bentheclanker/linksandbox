@@ -2,59 +2,35 @@
 
 A desktop app that opens a suspicious link in a disposable Chromium, inside a locked-down Linux microVM, and tells you whether the page and any downloads look dangerous.
 
-**v0.2.0** runs the same sandbox on Windows and Linux. It boots a small Alpine Linux guest in QEMU (hardware acceleration via WHPX on Windows or KVM on Linux, or TCG if neither is available). There is no WSL and Docker Desktop is not required. Docker remains only as a fallback if a Docker engine is already running and the QEMU guest is not set up yet.
+**v0.3.0** is a one-click install on Windows and Linux. The installer already contains:
 
-**This release is for private testing.** The GitHub repository is private, the installers are unsigned, and auto-update is off (`publish: null`, no `latest.yml`).
+- a trimmed official QEMU (Windows: QEMU 11.1.0 from [qemu.weilnetz.de](https://qemu.weilnetz.de/); Linux: the QEMU + firmware shipped in the AppImage / .deb)
+- the Alpine Linux guest (kernel, initramfs, and disposable-overlay disk)
 
-## What you need
+You do not need to install QEMU yourself, download a guest archive, or pick any extra files. Docker Desktop and WSL are not required. Auto-update is off (`publish: null`, no `latest.yml`). The installers are unsigned. The GitHub repository is private.
 
-### Both operating systems
+## First run (Windows)
 
-- The app installer **and** the guest archive `linksandbox-guest-0.2.0.tar.zst` from the same private v0.2.0 release (the guest is ~576 MiB and is not baked into the installer).
-- QEMU (`qemu-system-x86_64` / `qemu-img`).
-- `zstd` (or 7-Zip on Windows) to unpack the guest archive if the app cannot unpack it itself.
+1. Install `LinkSandbox-Setup-0.3.0-x64.exe` from the private v0.3.0 release (one-click NSIS). Windows SmartScreen will warn that the installer is unsigned — that is expected for this test build.
+2. Open **Link Sandbox**. You can paste a link immediately. The sandbox is ready.
+3. If you see a warning that the sandbox is running in **slow software mode (TCG)** and an **Enable Windows Hypervisor Platform** button:
+   - Click **Enable**. Windows will show a User Account Control prompt. Approve it.
+   - Click **Restart now** (or restart later from the Start menu). After the reboot, Link Sandbox will use WHPX for full speed.
+4. If Enable is not offered but the app is still in slow mode, turn on virtualisation in the BIOS/UEFI (Intel VT-x or AMD-V) and restart.
 
-Because the repository is private, an in-app download of the guest will often fail with 404 unless you are signed in. Download both files from the release page in the browser, then either:
+The Enable button runs `Enable-WindowsOptionalFeature` for `HypervisorPlatform` and `VirtualMachinePlatform` (with `-NoRestart`) in an elevated PowerShell. Until you restart, the app keeps working in TCG.
 
-- put `linksandbox-guest-0.2.0.tar.zst` next to the installed app, or in the app data `guest` folder, or
-- use **Open guest image…** in the app and pick the archive.
+## First run (Linux)
 
-SHA-256 of `linksandbox-guest-0.2.0.tar.zst`:
-
-```
-2ea8500d42c896bb1df588454bce82349ace2f4d01d29ba86ee8f30c79ecddd3
-```
-
-### Windows (first run)
-
-1. Install `LinkSandbox-Setup-0.2.0-x64.exe` from the private release. Windows SmartScreen will warn that the installer is unsigned — that is expected for this test build.
-2. Enable virtualisation in the firmware/BIOS or UEFI (Intel VT-x or AMD-V).
-3. Turn on **Windows Hypervisor Platform** and **Virtual Machine Platform**:
-   - *Settings → System → Optional features → More Windows features*, or
-   - in an elevated PowerShell:
-     ```powershell
-     Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform, VirtualMachinePlatform
-     ```
-   Reboot after this.
-4. Install QEMU for Windows from the official packages at [qemu.weilnetz.de](https://qemu.weilnetz.de/), so `qemu-system-x86_64.exe` is on the PATH or under `C:\Program Files\qemu\`.
-5. Download `linksandbox-guest-0.2.0.tar.zst` from the same release. Place it next to the app or choose it in the file picker. The app extracts it into `%APPDATA%\Link Sandbox\guest`. If extract fails, unpack it with 7-Zip so that folder contains `vmlinuz`, `initramfs`, and `linksandbox-guest-0.2.0.qcow2`.
-6. Open Link Sandbox. If WHPX is not available it will still start in **slow software mode (TCG)** and tell you so.
-
-### Linux (first run)
-
-1. Install the AppImage (`chmod +x LinkSandbox-0.2.0-x64.AppImage`) or the `.deb`.
-2. Install QEMU and the tools used to unpack the guest (Debian/Ubuntu):
-   ```bash
-   sudo apt install qemu-system-x86 zstd
-   ```
-   On Fedora: `sudo dnf install qemu-system-x86 zstd`.
-3. Add your user to the `kvm` group, then log out and back in (or reboot):
+1. Download `LinkSandbox-0.3.0-x64.AppImage`, mark it executable (`chmod +x`), and run it; or install the `.deb`.
+2. Open **Link Sandbox**. QEMU and the guest image are already inside the app, so you can paste a link immediately.
+3. For full speed, add your user to the `kvm` group, then log out and back in:
    ```bash
    sudo usermod -aG kvm $USER
    ```
-   Confirm with `ls -l /dev/kvm` and `groups`. You need read/write access to `/dev/kvm` for full speed.
-4. Download `linksandbox-guest-0.2.0.tar.zst` from the same release, put it next to the AppImage/app, or choose it in the file picker. The app extracts it into your user data `guest` folder.
-5. Open Link Sandbox. If KVM is not available it will still start in **slow software mode (TCG)** and tell you so.
+   Confirm with `ls -l /dev/kvm` that your account can read and write the device. If KVM is not available, the app still starts in slow software mode (TCG) and says so.
+
+A system QEMU (`sudo apt install qemu-system-x86`) is only a fallback if the bundled emulator cannot start.
 
 ## Isolation
 
@@ -69,63 +45,32 @@ Each tab starts its own disposable microVM:
 
 ## Use the app
 
-1. Finish the first-run steps for your OS and confirm the status line says the sandbox is ready (or warns about slow TCG mode).
-2. Paste a link. Defanged links such as `hxxps://evil[.]com` work.
-3. **Open** starts an isolated Chromium you can click around in (CDP screencast when possible, noVNC as fallback). **Quick scan** fetches and analyses the link without an interactive session.
-4. Each tab is its own sandbox. The address bar shows a verdict badge once the scanner has a result.
-5. End a tab or quit the app and that VM (and its overlay) is discarded.
+Paste a link (defanged links such as `hxxps://evil[.]com` work). **Open** starts an isolated Chromium; **Quick scan** analyses the link without an interactive session. Each tab is its own sandbox. The address bar shows a verdict badge once the scanner has a result.
 
-### Safety report
+The report maps the scanner’s labels to **Safe** (NO THREATS FOUND), **Caution** (CAUTION), or **Dangerous** (SUSPICIOUS or MALICIOUS). **Safe is not a guarantee.** The sandbox protects your PC, not your accounts — do not type real passwords into a site you are testing.
 
-The report drawer shows a **Safe**, **Caution** or **Dangerous** verdict, with reasons, including:
+## Third-party software
 
-- Redirect chain, final URL and domain
-- TLS certificate issuer and age
-- Domain age via RDAP (no API key)
-- Suspicious signals: lookalike / punycode domains, raw IP hosts, `@` tricks, brand names on the wrong domain, risky TLDs, shorteners, long redirect chains, pop-ups, auto-downloads
-- Network requests made in the sandbox
-- Each download: name, size, SHA-256, real file type from magic bytes vs the extension, executable and macro flags, and ClamAV results when the guest has signatures
-
-### Exporting a download
-
-Downloads stay in the guest. **Export to host…** is an explicit step and always shows a warning first. After that the file is fetched from the guest API to a path you choose. Do not open it unless you trust it.
-
-### Verdicts
-
-The scanner still uses the original four labels internally (`NO THREATS FOUND`, `CAUTION`, `SUSPICIOUS`, `MALICIOUS`). The app maps them to three:
-
-| App | Scanner |
-|---|---|
-| Safe | NO THREATS FOUND |
-| Caution | CAUTION |
-| Dangerous | SUSPICIOUS or MALICIOUS |
-
-**Safe is not a guarantee.** New malware, pages that only attack certain visitors, and password-protected archives can get through. If a link is unexpected, treat it as unsafe anyway.
-
-The sandbox protects your PC, not your accounts. Do not type real passwords into a site you are testing.
-
-## Docker fallback
-
-If QEMU or the guest image is missing but a Docker engine is already running, v0.2.0 can still use the v0.1 Docker session path. That is a fallback, not the default, and it is not required for a normal install.
-
-The original CLI tools in `original/` (Browse.bat / Scan link.bat / scan.ps1) still work against Docker if you use them separately.
+The Windows package includes a trimmed QEMU 11.1.0 from the official installer at qemu.weilnetz.de (GPL-2.0 / LGPL). License files (`COPYING`, `COPYING.LIB`, `README.rst`, `NOTICE.txt`) sit in the app’s `resources/qemu` folder. Source and the full installer are at [qemu.weilnetz.de](https://qemu.weilnetz.de/) and [qemu.org](https://www.qemu.org/). The Linux package includes a bundled `qemu-system-x86_64` and x86 firmware; see `resources/qemu/NOTICE.txt` and `copyright`.
 
 ## Develop
 
 ```bash
 npm install
 npm test
+scripts/bundle-runtime.sh   # downloads official Windows QEMU (SHA-512 verified), slims it, copies Linux QEMU + guest
 npm run screenshots
-npm run dist:linux    # AppImage + .deb → dist-linux/
-npm run dist:win      # NSIS installer → dist-win/ (needs Wine on a Linux builder)
+npm run dist:linux          # AppImage + .deb → dist-linux/
+npm run dist:win            # NSIS installer → dist-win/ (needs Wine on a Linux builder)
 ```
 
-The guest disk is built with `scripts/build-guest-image.sh` (needs root or passwordless sudo, Alpine packages, qemu-img, zstd, genisoimage). Artifacts land in `guest-dist/` and are not committed.
+The guest disk is built with `scripts/build-guest-image.sh`. Large artifacts (`vendor/`, `guest-dist/`, the Weilnetz installer in `vendor-src/`) are not committed.
 
 ## Limits of this test build
 
-- The Windows installer is unsigned. SmartScreen will complain.
+- The installers are unsigned. SmartScreen will complain.
 - Auto-update is deliberately off while the repository is private.
-- WHPX on a real Windows machine was not exercised in this development environment (a Linux box with KVM). The KVM path and the TCG fallback were tested here; please treat the first Windows run as a test.
-- One microVM per tab uses a noticeable amount of RAM (default 1536 MiB). TCG is much slower than KVM/WHPX — use hardware virtualisation when you can.
-- In-app download of the guest archive from GitHub will fail if you are not authenticated to the private repo. Use the release page and the file picker.
+- WHPX on a real Windows machine was not exercised in this development environment (a Linux box). The bundled Windows `qemu-system-x86_64.exe --version` was checked under Wine, and the Linux KVM / TCG paths were tested here.
+- One microVM per tab uses a noticeable amount of RAM (default 1536 MiB). TCG is much slower than KVM/WHPX.
+- Enabling the Windows hypervisor features requires an administrator UAC prompt and a reboot; that cannot be skipped.
+- The Linux AppImage’s bundled QEMU is built against the builder’s glibc. Very old distributions may need a system QEMU as a fallback.

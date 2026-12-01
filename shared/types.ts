@@ -98,7 +98,15 @@ export type DockerState =
   | { status: "downloading"; message: string; progress?: number; log?: string }
   | { status: "error"; message: string; hint?: string };
 
-export type EngineState = DockerState & { engine?: EngineKind; accel?: AccelKind; slow?: boolean; warning?: string };
+export type EngineState = DockerState & {
+  engine?: EngineKind;
+  accel?: AccelKind;
+  slow?: boolean;
+  warning?: string;
+  bundled?: boolean;
+  canEnableVirt?: boolean;
+  needsRestart?: boolean;
+};
 
 export type SessionState =
   | { status: "idle" }

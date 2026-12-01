@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
+import { enableWindowsVirt, requestWindowsRestart } from "./virt";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { checkUrl } from "../shared/signals";
@@ -470,6 +471,26 @@ app.whenReady().then(async () => {
     sendEngine(s);
     return s;
   });
+  ipcMain.handle("engine:enableVirt", async () => {
+    sendEngine({ status: "building", message: "Enabling Windows Hypervisor Platform…", engine: "qemu" });
+    const result = await enableWindowsVirt(app.getPath("temp"));
+    const s = await refreshEngine();
+    if (result.ok) {
+      const next = { ...s, needsRestart: true, warning: result.message, canEnableVirt: false };
+      engine = next;
+      sendEngine(next);
+      return { ok: true, state: next };
+    }
+    sendEngine({ ...s, warning: result.message });
+    return { ok: false, error: result.message, state: s };
+  });
+  ipcMain.handle("engine:restartHost", async () => {
+    const result = await requestWindowsRestart();
+    if (!result.ok) {
+      sendEngine({ ...engine, warning: result.message });
+    }
+    return result;
+  });
   ipcMain.handle("engine:importImage", async () => {
     const r = await dialog.showOpenDialog(win!, {
       title: "Choose the Link Sandbox guest archive",
@@ -486,7 +507,7 @@ app.whenReady().then(async () => {
       return { ok: true };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      sendEngine({ status: "error", message, hint: "Pick the linksandbox-guest-0.2.0.tar.zst file from the v0.2.0 release." });
+      sendEngine({ status: "error", message, hint: "Pick a Link Sandbox guest image (vmlinuz, initramfs and the qcow2, or a .tar.zst). The v0.3.0 installer already includes one." });
       return { ok: false, error: message };
     }
   });

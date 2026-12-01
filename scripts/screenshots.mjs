@@ -19,9 +19,9 @@ const openJs = (url) => `(async () => {
   await new Promise((r) => setTimeout(r, 500));
 })()`;
 
-check("01 needs setup", await runAutomation(
-  [{ wait: 800, shot: shot("01-needs-setup.png") }],
-  { extraArgs: ["--demo", "--demo-scenario=missing"] },
+check("01 enable virt", await runAutomation(
+  [{ wait: 800, shot: shot("01-enable-virtualisation.png") }],
+  { extraArgs: ["--demo", "--demo-scenario=slow"] },
 ));
 
 check("02 ready", await runAutomation(
@@ -60,7 +60,7 @@ check("05 two tabs", await runAutomation(
   { extraArgs: ["--demo"] },
 ));
 
-for (const f of ["01-needs-setup.png", "02-ready-to-open.png", "03-sandbox-session.png", "04-dangerous-download.png", "05-tabs.png"]) {
+for (const f of ["01-enable-virtualisation.png", "02-ready-to-open.png", "03-sandbox-session.png", "04-dangerous-download.png", "05-tabs.png"]) {
   const p = path.join(outDir, f);
   const st = fs.statSync(p);
   if (st.size < 8000) throw new Error(`${f} looks too small (${st.size} bytes)`);

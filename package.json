@@ -1,7 +1,7 @@
 {
   "name": "linksandbox",
   "productName": "Link Sandbox",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Open suspicious links in a disposable Linux microVM (QEMU) and get a safety report, without touching your files.",
   "author": {
     "name": "bentheclanker",
@@ -21,10 +21,11 @@
     "test": "vitest run && python3 tests/test_scanner_url.py",
     "test:unit": "vitest run",
     "screenshots": "node scripts/screenshots.mjs",
-    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never && node scripts/copy-installer.mjs",
+    "dist:win": "npm run build && npm run bundle:runtime && electron-builder --win nsis --x64 --publish never && node scripts/copy-installer.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "dist:linux": "npm run build && electron-builder --linux AppImage deb --x64 --publish never && node scripts/copy-linux.mjs",
-    "dist": "npm run dist:linux && npm run dist:win"
+    "dist:linux": "npm run build && npm run bundle:runtime && electron-builder --linux AppImage deb --x64 --publish never && node scripts/copy-linux.mjs",
+    "dist": "npm run dist:linux && npm run dist:win",
+    "bundle:runtime": "bash scripts/bundle-runtime.sh"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

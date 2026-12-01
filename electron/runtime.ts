@@ -12,8 +12,9 @@ import {
   type RunFn,
 } from "./qemu";
 import { dockerStatus, createRunner as createDockerRunner } from "./docker";
+import { detectWindowsVirt } from "./virt";
 
-export const GUEST_VERSION = "0.2.0";
+export const GUEST_VERSION = "0.3.0";
 export const GUEST_SHA256 = "2ea8500d42c896bb1df588454bce82349ace2f4d01d29ba86ee8f30c79ecddd3";
 export const GUEST_TARBALL = `linksandbox-guest-${GUEST_VERSION}.tar.zst`;
 export const GUEST_RELEASE_URL =
@@ -42,7 +43,7 @@ const run = createCommandRunner();
 
 export function bundledResourceDir(appPath: string, isPackaged: boolean, resourcesPath?: string): string {
   if (isPackaged && resourcesPath) return path.join(resourcesPath, "guest");
-  return path.join(appPath, "guest-dist");
+  return path.join(appPath, "vendor", "guest");
 }
 
 export function findQemuBinary(bundledDir?: string): string | null {
@@ -146,12 +147,12 @@ export function qemuMissingHint(): { message: string; hint: string } {
   if (process.platform === "win32") {
     return {
       message: "QEMU is not installed yet.",
-      hint: "Download the Windows QEMU build (qemu-system-x86_64.exe) from the official Windows packages at qemu.weilnetz.de, or place it in the guest folder next to Link Sandbox. You also need Windows Hypervisor Platform for full speed (see the first-run notes).",
+      hint: "QEMU should have been included in the installer. Reinstall Link Sandbox from the v0.3.0 release. If you unpacked a portable copy, keep the qemu folder next to the app. Click Enable if Windows Hypervisor Platform is off, then restart.",
     };
   }
   return {
     message: "QEMU is not installed yet.",
-    hint: "Install the system emulator, for example `sudo apt install qemu-system-x86` (Debian/Ubuntu) or `sudo dnf install qemu-system-x86` (Fedora). Then click Check again.",
+    hint: "QEMU should have been bundled with this app. If it failed to start, install a system emulator (`sudo apt install qemu-system-x86`) as a fallback and click Check again.",
   };
 }
 
@@ -162,14 +163,17 @@ export async function probeEngine(opts: {
   userData: string;
   extraSearch?: string[];
 }): Promise<EngineState & { qemuPath?: string; guest?: GuestPaths }> {
-  const qemuBundled = opts.isPackaged ? path.join(opts.resourcesPath, "qemu") : path.join(opts.appPath, "vendor", "qemu");
+  const qemuBundled = opts.isPackaged
+    ? path.join(opts.resourcesPath, "qemu")
+    : path.join(opts.appPath, "vendor", process.platform === "win32" ? "qemu-win" : "qemu-linux");
   const qemuPath = await resolveQemuPath(qemuBundled);
   const search = [
     bundledResourceDir(opts.appPath, opts.isPackaged, opts.resourcesPath),
+    path.join(opts.appPath, "vendor", "guest"),
+    path.join(opts.appPath, "guest-dist"),
     path.join(opts.userData, "guest"),
     path.dirname(opts.appPath),
     opts.appPath,
-    path.join(opts.appPath, "guest-dist"),
     ...(opts.extraSearch || []),
   ];
   const tarball = findTarball(search);
@@ -201,20 +205,33 @@ export async function probeEngine(opts: {
       status: "missing",
       message: "The sandbox guest image is not installed yet.",
       hint:
-        "Because the guest is a full Linux disk (Chromium + scanner), it is shipped as a separate archive on the v0.2.0 release, not inside the installer. Download linksandbox-guest-0.2.0.tar.zst from the private release (same place as the installer), put it next to the app or choose it in the file picker, then click Check again.",
+        "The sandbox guest image should have been included in the app. If it is missing, reinstall Link Sandbox from the v0.3.0 release, or choose a linksandbox-guest-0.3.0 image with Open guest image….",
       qemuPath,
     };
   }
 
   const accel = await detectAccel(qemuPath, run);
   const slow = accel.accel === "tcg";
+  const bundled = Boolean(guest && imageIsPresent(guest));
+  let warning = accel.warning;
+  let canEnableVirt = false;
+  let needsRestart = false;
+  if (process.platform === "win32" && slow) {
+    const virt = await detectWindowsVirt();
+    canEnableVirt = virt.canEnable;
+    needsRestart = virt.needsRestart;
+    warning = virt.needsRestart || virt.canEnable ? virt.hint : (virt.hint || warning);
+  }
   return {
     status: "ready",
     message: slow ? "Sandbox ready (slow software virtualisation)." : `Sandbox ready (${accel.accel}).`,
     engine: "qemu",
     accel: accel.accel,
     slow,
-    warning: accel.warning,
+    warning,
+    bundled,
+    canEnableVirt,
+    needsRestart,
     qemuPath,
     guest,
   };

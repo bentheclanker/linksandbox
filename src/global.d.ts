@@ -6,6 +6,8 @@ export interface LinkSandboxBridge {
   engineCheck: () => Promise<EngineState>;
   importImage: () => Promise<{ ok: boolean; error?: string }>;
   downloadImage: () => Promise<{ ok: boolean; error?: string }>;
+  enableVirt: () => Promise<{ ok: boolean; error?: string }>;
+  restartHost: () => Promise<{ ok: boolean; message?: string }>;
   openTab: (url: string, mode?: "browse" | "scan") => Promise<TabInfo>;
   closeTab: (id: string) => Promise<void>;
   focusTab: (id: string) => Promise<void>;

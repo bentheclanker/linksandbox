@@ -62,6 +62,7 @@ export interface QemuLaunchOpts {
   memoryMb?: number;
   cpus?: number;
   serialLog?: string;
+  dataDir?: string;
 }
 
 /** Build an isolated QEMU command line. Host forwards are 127.0.0.1 only; no virtfs/fsdev. */
@@ -79,6 +80,7 @@ export function buildQemuArgs(opts: QemuLaunchOpts): string[] {
     `hostfwd=tcp:127.0.0.1:${opts.cdpPort}-:9222`;
   const args = [
     "-machine", "q35",
+    ...(opts.dataDir ? ["-L", opts.dataDir] : []),
     ...accel,
     "-cpu", cpu,
     "-m", String(opts.memoryMb ?? DEFAULT_MEMORY_MB),
@@ -277,8 +279,16 @@ export interface RunningVm {
   accel: AccelKind;
 }
 
+export function qemuFirmwareDir(qemuPath: string): string | undefined {
+  const dir = path.dirname(qemuPath);
+  for (const c of [path.join(dir, "share"), dir]) {
+    if (fs.existsSync(path.join(c, "bios-256k.bin")) || fs.existsSync(path.join(c, "bios.bin"))) return c;
+  }
+  return undefined;
+}
+
 export function spawnQemu(opts: QemuLaunchOpts): ChildProcess {
-  const args = buildQemuArgs(opts);
+  const args = buildQemuArgs({ ...opts, dataDir: opts.dataDir ?? qemuFirmwareDir(opts.qemuPath) });
   const proc = spawn(opts.qemuPath, args, {
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -317,7 +327,7 @@ export async function detectAccel(qemuPath: string, run: RunFn): Promise<{ accel
     }
     return {
       accel: "tcg",
-      warning: "Windows Hypervisor Platform is not available. The sandbox will run in slow TCG mode. Enable “Windows Hypervisor Platform” (and Virtual Machine Platform) in Windows Features, turn on virtualisation in the BIOS if needed, then reboot.",
+      warning: "Windows Hypervisor Platform is not available. The sandbox will run in slow TCG mode. Click Enable to turn it on (a Windows administrator prompt will appear), then restart. Also turn on virtualisation in the BIOS if needed.",
     };
   }
   return { accel: "tcg", warning: "No hardware accelerator is configured; using TCG (slow)." };
@@ -327,7 +337,7 @@ export function virtHint(platform = process.platform): { message: string; hint: 
   if (platform === "win32") {
     return {
       message: "Windows virtualisation is not set up yet.",
-      hint: "Enable “Windows Hypervisor Platform” (and “Virtual Machine Platform”) in Turn Windows features on or off, make sure virtualisation is enabled in the BIOS, then reboot. Link Sandbox can still start in slow software mode (TCG) if QEMU is installed.",
+      hint: "Click Enable in Link Sandbox to turn on Windows Hypervisor Platform (Windows will ask for administrator permission), then restart. You can also enable it under Turn Windows features on or off. Make sure virtualisation is enabled in the BIOS. Until then the sandbox still starts in slow software mode.",
     };
   }
   return {

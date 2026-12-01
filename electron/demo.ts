@@ -2,7 +2,7 @@ import type { DockerState, EngineState, SessionReport, VerdictLevel } from "../s
 import { scoreFindings, toLevel } from "../shared/verdict";
 
 export function demoEngineReady(): EngineState {
-  return { status: "ready", message: "Sandbox ready (kvm).", engine: "qemu", accel: "kvm" };
+  return { status: "ready", message: "Sandbox ready (kvm).", engine: "qemu", accel: "kvm", bundled: true };
 }
 
 export function demoEngineSlow(): EngineState {
@@ -12,7 +12,10 @@ export function demoEngineSlow(): EngineState {
     engine: "qemu",
     accel: "tcg",
     slow: true,
-    warning: "Hardware virtualisation is not available. The sandbox will run in slow TCG mode.",
+    bundled: true,
+    canEnableVirt: true,
+    needsRestart: false,
+    warning: "Windows Hypervisor Platform is turned off. The sandbox will run in slow software mode until you enable it. Click Enable — Windows will ask for administrator permission — then restart.",
   };
 }
 
@@ -20,7 +23,7 @@ export function demoEngineMissing(): EngineState {
   return {
     status: "missing",
     message: "The sandbox guest image is not installed yet.",
-    hint: "Download linksandbox-guest-0.2.0.tar.zst from the v0.2.0 release (the same place as the installer), put it next to the app or choose it in the file picker, then click Check again. On Linux install QEMU (`sudo apt install qemu-system-x86`) and add your user to the kvm group (`sudo usermod -aG kvm $USER`), then log out and back in. On Windows enable Windows Hypervisor Platform (and Virtual Machine Platform) in Windows Features, turn on virtualisation in the BIOS if needed, and reboot.",
+    hint: "This build should already include QEMU and the guest image. Reinstall Link Sandbox from the v0.3.0 release if they are missing. On Windows, click Enable to turn on Windows Hypervisor Platform, then restart.",
   };
 }
 

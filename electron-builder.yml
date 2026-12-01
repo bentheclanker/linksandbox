@@ -1,5 +1,5 @@
 # Auto-update is off: publish is null, no latest.yml is produced.
-# The guest microVM image is a separate release asset (too large to bundle).
+# Guest image and a trimmed QEMU are bundled as extraResources (one-click install).
 appId: com.bentheclanker.linksandbox
 productName: Link Sandbox
 copyright: Copyright © 2026 bentheclanker
@@ -30,6 +30,8 @@ extraResources:
       - "*.py"
       - "*.initd"
       - interfaces
+  - from: vendor/guest
+    to: guest
 asar: true
 win:
   target:
@@ -37,10 +39,12 @@ win:
       arch: [x64]
   icon: build/icon.ico
   artifactName: LinkSandbox-Setup-${version}-x64.${ext}
+  extraResources:
+    - from: vendor/qemu-win
+      to: qemu
 nsis:
-  oneClick: false
+  oneClick: true
   perMachine: false
-  allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Link Sandbox
@@ -57,4 +61,7 @@ linux:
   synopsis: Isolated browser for checking suspicious links
   artifactName: LinkSandbox-${version}-x64.${ext}
   executableName: linksandbox
+  extraResources:
+    - from: vendor/qemu-linux
+      to: qemu
 publish: null

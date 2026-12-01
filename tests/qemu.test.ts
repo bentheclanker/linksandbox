@@ -46,6 +46,12 @@ describe("QEMU isolation", () => {
     expect(buildQemuArgs({ ...base, accel: "tcg" }).some((a) => String(a).includes("tcg"))).toBe(true);
   });
 
+  it("points QEMU at a bundled firmware directory with -L", () => {
+    const args = buildQemuArgs({ ...base, dataDir: "/app/resources/qemu/share" });
+    expect(args[args.indexOf("-L") + 1]).toBe("/app/resources/qemu/share");
+    expect(() => assertIsolated(args)).not.toThrow();
+  });
+
   it("boots the guest kernel directly and mentions the overlay disk", () => {
     const args = buildQemuArgs(base);
     expect(args[args.indexOf("-kernel") + 1]).toBe("/guest/vmlinuz");

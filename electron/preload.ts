@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("ls", {
   engineCheck: () => ipcRenderer.invoke("engine:check"),
   importImage: () => ipcRenderer.invoke("engine:importImage"),
   downloadImage: () => ipcRenderer.invoke("engine:downloadImage"),
+  enableVirt: () => ipcRenderer.invoke("engine:enableVirt"),
+  restartHost: () => ipcRenderer.invoke("engine:restartHost"),
   openTab: (url: string, mode?: "browse" | "scan") => ipcRenderer.invoke("tab:open", url, mode),
   closeTab: (id: string) => ipcRenderer.invoke("tab:close", id),
   focusTab: (id: string) => ipcRenderer.invoke("tab:focus", id),
